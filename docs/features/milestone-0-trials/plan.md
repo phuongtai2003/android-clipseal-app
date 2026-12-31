@@ -1,5 +1,5 @@
 # Milestone 0 plan: trials with two phones and emulators
-Status: Approved, 31 December 2026. The phone part changed to two real phones on 1 January 2027 and waits for the developer's yes
+Status: Approved, 31 December 2026, and 1 January 2027 with two real phones
 
 A small trial app answers the risky questions of the brief. Only the answers reach `main`, never the app.
 
@@ -49,9 +49,9 @@ The other shape, trial buttons in the debug builds of the two real apps, lost. I
 ### 1. Build the trial app and try it on emulators
 Depends on: no other issue
 
-- [ ] 1. Project, screen, permissions and log: `trials/` (new). Check: `./gradlew -p trials assembleDebug`
-- [ ] 2. BLE, hotspot, page and recording, each in its own file. Same check
-- [ ] 3. "Run all" on the companion. Same check
+- [x] 1. Project, screen, permissions and log: `trials/` (new). Check: `./gradlew -p trials assembleDebug`
+- [x] 2. BLE, hotspot, page and recording, each in its own file. Same check
+- [x] 3. "Run all" on the companion. Same check
 - [ ] 4. On two copies of the `Clipseal` emulator, started with `-read-only -no-snapshot`:
   - Q-5: the companion joins the virtual access point with `WifiNetworkSpecifier`. `adb forward` lets the Mac stand in at its DHCP address `10.0.2.2`, so `camera.internal` leads to Ktor on the other emulator
   - Q-6: the permission removed with `adb shell pm revoke`, first on the camera, then on the companion, with both on the shared virtual Wi-Fi
