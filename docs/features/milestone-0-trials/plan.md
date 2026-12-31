@@ -64,8 +64,8 @@ Depends on: no other issue
 ### 2. Try Bluetooth, the hotspot and the page on two phones
 Depends on: issue 1, the developer's OK on the day
 
-- [ ] 5. "Run all" on the companion phone, once: Q-1, Q-2, Q-3 and Q-5. If it keeps its usual Wi-Fi beside the hotspot, mobile data was not tested, and the run is repeated with the usual Wi-Fi disconnected
-- [ ] 6. `adb shell pm revoke` for `ACCESS_LOCAL_NETWORK` on the companion phone, then "Run all" again: Q-7
+- [x] 5. "Run all" on the companion phone, once: Q-1, Q-2, Q-3 and Q-5. If it keeps its usual Wi-Fi beside the hotspot, mobile data was not tested, and the run is repeated with the usual Wi-Fi disconnected
+- [x] 6. `adb shell pm revoke` for `ACCESS_LOCAL_NETWORK` on the companion phone, then "Run all" again: Q-7
 
 **Done when** Q-1, Q-2, Q-3, Q-5 and Q-7 have an answer, and the app is gone from the companion phone.
 
@@ -105,6 +105,23 @@ Two copies of the `Clipseal` emulator, Android 17, 1 January 2027. The logs are 
 - The emulator records the sound as 8 kHz AMR. Check the format on the camera phone.
 
 **What this means for the product:** the companion can't tell whose permission is missing. The camera has to check its own before it opens the hotspot, and say so over Bluetooth.
+
+## Answers from the two phones
+
+Camera phone with Android 16, companion phone with Android 17, side by side, 1 January 2027. The logs are in `evidence/` on the developer's Mac.
+
+| # | Answer |
+|---|---|
+| Q-1 | Yes. Found by the service UUID after 0.2 s, and the number read after 1.6 s, with MTU 517 |
+| Q-2 | Yes. WPA2 on 2.4 GHz, joined after 3.3 s. The app has no location permission. The camera phone kept its usual Wi-Fi beside the hotspot |
+| Q-3 | Yes. The page took 0.3 s, and 50 MB took 7.4 s, 6.7 MB/s |
+| Q-5 | Yes. The companion phone left its usual Wi-Fi for the hotspot. Mobile data became the default, and an HTTPS request over it took 0.4 s |
+| Q-7 | Yes, a local-only hotspot counts as local network. Without `ACCESS_LOCAL_NETWORK` Bluetooth, joining and mobile data still work, but the page and the 50 MB each end in a `SocketTimeoutException` after 30 seconds, and the camera sees no request |
+
+**What this means for the product:**
+- The companion checks `ACCESS_LOCAL_NETWORK` before it joins, because the failure looks like a camera that doesn't answer.
+- The companion phone can't stay on its usual Wi-Fi beside the hotspot. During a download its internet comes from mobile data only.
+- The camera phone picked 2.4 GHz by itself. 6.7 MB/s is the speed to plan downloads with, measured once and at close range.
 
 ## What you do
 
