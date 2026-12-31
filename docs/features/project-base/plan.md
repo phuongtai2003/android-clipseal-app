@@ -96,5 +96,4 @@ The repository has no commit yet, and a pull request needs a base. So the first 
 
 ## Checks
 
-- [ ] Testing
-- [ ] Approver, for each pull request
+- [x] Testing: Ready, 31 December, 22e2366
