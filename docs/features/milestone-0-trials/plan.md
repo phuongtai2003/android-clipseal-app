@@ -52,7 +52,7 @@ Depends on: no other issue
 - [x] 1. Project, screen, permissions and log: `trials/` (new). Check: `./gradlew -p trials assembleDebug`
 - [x] 2. BLE, hotspot, page and recording, each in its own file. Same check
 - [x] 3. "Run all" on the companion. Same check
-- [ ] 4. On two copies of the `Clipseal` emulator, started with `-read-only -no-snapshot`:
+- [x] 4. On two copies of the `Clipseal` emulator, started with `-read-only -no-snapshot`:
   - Q-5: the companion joins the virtual access point with `WifiNetworkSpecifier`. `adb forward` lets the Mac stand in at its DHCP address `10.0.2.2`, so `camera.internal` leads to Ktor on the other emulator
   - Q-6: the permission removed with `adb shell pm revoke`, first on the camera, then on the companion, with both on the shared virtual Wi-Fi
   - "Run all" once, with `adb` used only to start it and to fetch the log
@@ -83,6 +83,28 @@ Depends on: issues 2 and 3
 - [ ] 9. `docs/clipseal.md`: the tick and the row of Milestone 0, the open point "Ktor" settled, "Local network permission" updated, and O-1 as a new open point if it has no answer by then
 
 **Done when** both are on `main` in one pull request, with the measured numbers in its text and no trial code.
+
+## Answers from the emulators
+
+Two copies of the `Clipseal` emulator, Android 17, 1 January 2027. The logs are in `evidence/` on the developer's Mac.
+
+| # | Answer |
+|---|---|
+| Ktor | Works. A page and 50 MB at about 10 MB/s, which says nothing about a real radio |
+| Q-5 | Yes. Mobile data stays the default while the app is on the other network, and an HTTPS request over it works |
+| Q-6 | A timeout after 30 seconds, whichever side lacks the permission. The camera sees nothing, its server starts as usual, and the internet still works for the companion |
+| O-1 | Yes, the camera needs the permission too. On the hotspot of one emulator, joined by the other, each side alone blocks the page. After the camera got it, the page loaded without a restart |
+| Q-7 | The same hotspot run says yes: a local-only hotspot counts as local network. The phones still have to confirm it |
+| Recording | One minute with the screen off has 60.0 seconds of picture and of sound, nearly silent because the emulator has no real microphone. A first run had only 55.2 seconds of picture, because the emulator stood still for 4.8 seconds when the camera opened |
+| Bluetooth | Works between two emulators, with MTU 517 |
+
+**What this means for the phones:**
+- "Duration limit reached" doesn't prove the length of the picture. Check the video track too.
+- The page over `adb forward` loads even when the camera has no permission. It can't show whether the permission is at fault.
+- `pm revoke` closes the app, so name and password have to be typed again.
+- The emulator records the sound as 8 kHz AMR. Check the format on the camera phone.
+
+**What this means for the product:** the companion can't tell whose permission is missing. The camera has to check its own before it opens the hotspot, and say so over Bluetooth.
 
 ## What you do
 
