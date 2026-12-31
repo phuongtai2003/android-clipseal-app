@@ -72,6 +72,7 @@ private fun CameraSide(trials: Trials) {
     TrialButton(R.string.start_page_server, "start_page_server", onClick = trials.pageServer::start)
     TrialButton(R.string.stop_page_server, "stop_page_server", onClick = trials.pageServer::stop)
     TrialButton(R.string.record_1_minute, "record_1_minute") { RecordingService.start(context, 1) }
+    TrialButton(R.string.record_4_minutes, "record_4_minutes") { RecordingService.start(context, 4) }
     TrialButton(R.string.record_10_minutes, "record_10_minutes") { RecordingService.start(context, 10) }
 }
 

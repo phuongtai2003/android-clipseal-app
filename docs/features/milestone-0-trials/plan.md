@@ -123,6 +123,25 @@ Camera phone with Android 16, companion phone with Android 17, side by side, 1 J
 - The companion phone can't stay on its usual Wi-Fi beside the hotspot. During a download its internet comes from mobile data only.
 - The camera phone picked 2.4 GHz by itself. 6.7 MB/s is the speed to plan downloads with, measured once and at close range.
 
+### Recording (Q-4), not finished
+
+Camera phone, 1 January 2027. The 10 minutes became 4 at the developer's wish. No recording without the cable has worked yet.
+
+| Run | Result |
+|---|---|
+| Without the cable, usual battery settings, locked before the camera starts | No video. The phone froze the app 6 s after locking, in spite of its foreground service and wake lock, and let it go when the screen came on |
+| Without the cable, background use allowed, locked before the camera starts | No video. The app kept running for the 5 minutes, but the camera needed 5.2 s to open. CameraX gave up, opened it again in 0.08 s and never got a picture. The sound came in |
+| On the cable, the screen on | Works. The camera opens in 0.04 s |
+| On the cable, locked 7 s after the camera started | Works. 60.0 s of picture and of sound, H.264 and AAC with 48 kHz, no gap over 0.1 s |
+| On the cable, the screen off before the camera starts | The same fault as without the cable, again after 5.2 s |
+
+**What this means for the product:**
+- "Go on duty" has to ask for background battery use. Without it the camera phone doesn't hear the companion once it is locked.
+- With the screen off, CameraX 1.7.0 doesn't get a picture from this phone. That is how a command over Bluetooth starts a recording, so Milestone 1 needs a way around it: open the camera again after the first failure, or keep it open while on duty. Neither is tried. The second costs battery and heat.
+- `Recorder started` proves nothing. The recording counts only when its length grows.
+
+**Still to try:** 4 minutes without the cable, locked before the camera starts, with the camera opened again after the failure. If that fails, 4 minutes locked after the start. Longer recordings are for Milestone 1.
+
 ## What you do
 
 I install the app, start the trials and collect the results from your Mac. Before each session I ask first.
