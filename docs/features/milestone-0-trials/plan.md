@@ -72,7 +72,7 @@ Depends on: issue 1, the developer's OK on the day
 ### 3. Record 10 minutes with the screen off
 Depends on: issue 1, the developer's OK on the day
 
-- [ ] 7. Q-4 on the phone
+- [x] 7. Q-4 on the phone, 4 minutes instead of 10
 
 **Done when** Q-4 has an answer.
 
@@ -123,24 +123,23 @@ Camera phone with Android 16, companion phone with Android 17, side by side, 1 J
 - The companion phone can't stay on its usual Wi-Fi beside the hotspot. During a download its internet comes from mobile data only.
 - The camera phone picked 2.4 GHz by itself. 6.7 MB/s is the speed to plan downloads with, measured once and at close range.
 
-### Recording (Q-4), not finished
+### Recording (Q-4)
 
-Camera phone, 1 January 2027. The 10 minutes became 4 at the developer's wish. No recording without the cable has worked yet.
+Camera phone, 1 January 2027. **Yes, with two conditions:** background battery use is allowed for the app, and the camera is opened a second time after the first opening fails. The developer shortened the 10 minutes to 4, so longer recordings are open until Milestone 1.
 
 | Run | Result |
 |---|---|
 | Without the cable, usual battery settings, locked before the camera starts | No video. The phone froze the app 6 s after locking, in spite of its foreground service and wake lock, and let it go when the screen came on |
-| Without the cable, background use allowed, locked before the camera starts | No video. The app kept running for the 5 minutes, but the camera needed 5.2 s to open. CameraX gave up, opened it again in 0.08 s and never got a picture. The sound came in |
-| On the cable, the screen on | Works. The camera opens in 0.04 s |
-| On the cable, locked 7 s after the camera started | Works. 60.0 s of picture and of sound, H.264 and AAC with 48 kHz, no gap over 0.1 s |
-| On the cable, the screen off before the camera starts | The same fault as without the cable, again after 5.2 s |
+| The same with background use allowed | No video. The app kept running, but the camera needed 5.2 s to open. CameraX gave up, opened it again by itself and never got a picture. Only sound came in |
+| On the cable, the screen off before the camera starts | The same fault, again after 5.2 s |
+| On the cable, locked 7 s after the camera started | Works, 1 minute |
+| **Without the cable, background use allowed, locked before the camera starts, the app closes the camera after the failure and opens it again** | **Works, 4 minutes.** 240.0 s of picture and of sound, no gap over 0.2 s, H.264 and AAC with 48 kHz, 99 MB in 720p. A filmed stopwatch agrees with the video from the first to the last minute |
 
 **What this means for the product:**
 - "Go on duty" has to ask for background battery use. Without it the camera phone doesn't hear the companion once it is locked.
-- With the screen off, CameraX 1.7.0 doesn't get a picture from this phone. That is how a command over Bluetooth starts a recording, so Milestone 1 needs a way around it: open the camera again after the first failure, or keep it open while on duty. Neither is tried. The second costs battery and heat.
+- With the screen off, the first opening of the camera fails in CameraX 1.7.0 on this phone. The app has to notice it, unbind the camera and bind it again with a new `Recorder`. This is a workaround, so it belongs in one place, with a test and an entry in "Known gaps".
+- The recording then starts 6.5 s after the command. The companion has to show that it is starting. A camera that stays open while on duty would start at once, for more battery and heat. It worked for 25 s, not tried for longer.
 - `Recorder started` proves nothing. The recording counts only when its length grows.
-
-**Still to try:** 4 minutes without the cable, locked before the camera starts, with the camera opened again after the failure. If that fails, 4 minutes locked after the start. Longer recordings are for Milestone 1.
 
 ## What you do
 

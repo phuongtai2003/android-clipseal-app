@@ -11,7 +11,10 @@
     <string name="start_page_server">Start page server</string>
     <string name="stop_page_server">Stop page server</string>
     <string name="record_1_minute">Record 1 minute with the screen off</string>
-    <string name="record_4_minutes">Record 4 minutes with the screen off</string>
+    <string name="record_4_minutes_open_again">Record 4 minutes, open again</string>
+    <string name="record_4_minutes_kept_open">Record 4 minutes, keep camera open</string>
+    <string name="record_1_minute_open_again">Record 1 minute, open again</string>
+    <string name="record_1_minute_kept_open">Record 1 minute, keep camera open</string>
     <string name="record_10_minutes">Record 10 minutes with the screen off</string>
     <string name="hotspot_off">Hotspot is off</string>
     <string name="hotspot_starting">Hotspot is starting</string>

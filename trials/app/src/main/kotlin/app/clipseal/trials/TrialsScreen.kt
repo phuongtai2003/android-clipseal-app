@@ -61,7 +61,6 @@ fun TrialsScreen(trials: Trials) {
 
 @Composable
 private fun CameraSide(trials: Trials) {
-    val context = LocalContext.current
     Text(trials.number, Modifier.testTag("number"), style = MaterialTheme.typography.displayLarge)
     AllowPermissionsButton("allow_camera_permissions", cameraPermissions, trials.log)
     TrialButton(R.string.start_bluetooth, "start_bluetooth", onClick = trials.bleCamera::start)
@@ -71,9 +70,18 @@ private fun CameraSide(trials: Trials) {
     TrialButton(R.string.stop_hotspot, "stop_hotspot", onClick = trials.hotspot::stop)
     TrialButton(R.string.start_page_server, "start_page_server", onClick = trials.pageServer::start)
     TrialButton(R.string.stop_page_server, "stop_page_server", onClick = trials.pageServer::stop)
-    TrialButton(R.string.record_1_minute, "record_1_minute") { RecordingService.start(context, 1) }
-    TrialButton(R.string.record_4_minutes, "record_4_minutes") { RecordingService.start(context, 4) }
-    TrialButton(R.string.record_10_minutes, "record_10_minutes") { RecordingService.start(context, 10) }
+    RecordButton(R.string.record_4_minutes_open_again, "record_4_open_again", 4, CameraOpening.AGAIN_AFTER_A_FAILURE)
+    RecordButton(R.string.record_4_minutes_kept_open, "record_4_kept_open", 4, CameraOpening.KEPT_OPEN)
+    RecordButton(R.string.record_1_minute_open_again, "record_1_open_again", 1, CameraOpening.AGAIN_AFTER_A_FAILURE)
+    RecordButton(R.string.record_1_minute_kept_open, "record_1_kept_open", 1, CameraOpening.KEPT_OPEN)
+    RecordButton(R.string.record_1_minute, "record_1_minute", 1, CameraOpening.ONCE)
+    RecordButton(R.string.record_10_minutes, "record_10_minutes", 10, CameraOpening.ONCE)
+}
+
+@Composable
+private fun RecordButton(@StringRes text: Int, tag: String, minutes: Int, opening: CameraOpening) {
+    val context = LocalContext.current
+    TrialButton(text, tag) { RecordingService.start(context, minutes, opening) }
 }
 
 @Composable

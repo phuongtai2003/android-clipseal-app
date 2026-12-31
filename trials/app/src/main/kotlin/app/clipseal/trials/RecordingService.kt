@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.InitializationException
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
@@ -36,15 +37,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val EXTRA_MINUTES = "minutes"
+private const val EXTRA_OPENING = "opening"
+private const val MOST_OPENINGS = 3
 private const val CHANNEL_ID = "recording"
 private const val NOTIFICATION_ID = 1
 private val TIME_TO_TURN_THE_SCREEN_OFF = 20.seconds
 private val RECORDER_START_LIMIT = 30.seconds
-private val WAKE_LOCK_LIMIT = 60.seconds
+private val PICTURE_LIMIT = 10.seconds
+private val CLOSE_LIMIT = 3.seconds
+private val WAKE_LOCK_LIMIT = 90.seconds
+
+enum class CameraOpening { ONCE, AGAIN_AFTER_A_FAILURE, KEPT_OPEN }
 
 class RecordingService :
     Service(),
@@ -57,7 +67,8 @@ class RecordingService :
     private val wakeLock by lazy {
         power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clipseal:trial").apply { setReferenceCounted(false) }
     }
-    private val recorderStarted = CompletableDeferred<Unit>()
+    private val cameraType = MutableStateFlow(CameraState.Type.CLOSED)
+    private var attempt = Attempt(endsService = true)
     private var recording: Recording? = null
     private var isBusy = false
     private var loggedMinutes = 0L
@@ -76,9 +87,10 @@ class RecordingService :
         }
         isBusy = true
         val minutes = intent.getIntExtra(EXTRA_MINUTES, 1)
+        val opening = CameraOpening.valueOf(intent.getStringExtra(EXTRA_OPENING) ?: CameraOpening.ONCE.name)
         if (goToForeground()) {
-            log.add("Recording service started for $minutes min. Turn the screen off now")
-            scope.launch { record(minutes) }
+            log.add("Recording service started for $minutes min, camera opening $opening. Turn the screen off now")
+            scope.launch { record(minutes, opening) }
         } else {
             finish()
         }
@@ -111,76 +123,144 @@ class RecordingService :
         false
     }
 
-    private suspend fun record(minutes: Int) {
+    private suspend fun record(minutes: Int, opening: CameraOpening) {
         wakeLock.acquire(WAKE_LOCK_LIMIT.inWholeMilliseconds)
-        delay(TIME_TO_TURN_THE_SCREEN_OFF)
-        val provider = try {
-            ProcessCameraProvider.awaitInstance(this)
-        } catch (e: InitializationException) {
-            log.add("CameraX did not start: ${describe(e)}")
-            finish()
-            return
+        val isRecording = when (opening) {
+            CameraOpening.ONCE -> {
+                delay(TIME_TO_TURN_THE_SCREEN_OFF)
+                recordOnce(minutes)
+            }
+
+            CameraOpening.AGAIN_AFTER_A_FAILURE -> {
+                delay(TIME_TO_TURN_THE_SCREEN_OFF)
+                recordWithNewOpenings(minutes)
+            }
+
+            CameraOpening.KEPT_OPEN -> recordWithOpenCamera(minutes)
         }
-        if (!startRecorder(provider, minutes)) {
-            finish()
-            return
-        }
-        if (withTimeoutOrNull(RECORDER_START_LIMIT) { recorderStarted.await() } == null) {
-            log.add("The recorder did not start within $RECORDER_START_LIMIT")
-            finish()
-        }
+        if (!isRecording) finish()
     }
 
-    private fun startRecorder(provider: ProcessCameraProvider, minutes: Int): Boolean = try {
+    private suspend fun recordOnce(minutes: Int): Boolean {
+        val provider = cameraProvider() ?: return false
+        val videoCapture = openCamera(provider) ?: return false
+        if (!startRecorder(videoCapture, minutes)) return false
+        val hasStarted = withTimeoutOrNull(RECORDER_START_LIMIT) { attempt.started.await() } != null
+        if (!hasStarted) log.add("The recorder did not start within $RECORDER_START_LIMIT")
+        return hasStarted
+    }
+
+    private suspend fun recordWithNewOpenings(minutes: Int): Boolean {
+        val provider = cameraProvider() ?: return false
+        repeat(MOST_OPENINGS) { index ->
+            attempt = Attempt(endsService = false)
+            log.add("Opening ${index + 1} of at most $MOST_OPENINGS")
+            val videoCapture = openCamera(provider) ?: return false
+            if (!startRecorder(videoCapture, minutes)) return false
+            if (withTimeoutOrNull(PICTURE_LIMIT) { attempt.hasPicture.await() } == true) return true
+            log.add("No picture from opening ${index + 1}")
+            closeCamera(provider)
+        }
+        return false
+    }
+
+    private suspend fun recordWithOpenCamera(minutes: Int): Boolean {
+        val provider = cameraProvider() ?: return false
+        val videoCapture = openCamera(provider) ?: return false
+        delay(TIME_TO_TURN_THE_SCREEN_OFF)
+        return startRecorder(videoCapture, minutes)
+    }
+
+    private suspend fun closeCamera(provider: ProcessCameraProvider) {
+        val abandoned = attempt
+        recording?.close()
+        provider.unbindAll()
+        val isClosed = withTimeoutOrNull(CLOSE_LIMIT) {
+            abandoned.ended.await()
+            cameraType.first { it == CameraState.Type.CLOSED }
+        } != null
+        if (!isClosed) log.add("The camera did not close within $CLOSE_LIMIT, it is ${cameraType.value}")
+    }
+
+    private suspend fun cameraProvider(): ProcessCameraProvider? = try {
+        ProcessCameraProvider.awaitInstance(this)
+    } catch (e: InitializationException) {
+        log.add("CameraX did not start: ${describe(e)}")
+        null
+    }
+
+    private fun openCamera(provider: ProcessCameraProvider): VideoCapture<Recorder>? = try {
         val recorder = Recorder.Builder()
             .setQualitySelector(
                 QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.HD)),
             )
             .build()
+        val videoCapture = VideoCapture.withOutput(recorder)
         registry.currentState = Lifecycle.State.STARTED
-        val camera = provider.bindToLifecycle(
-            this,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            VideoCapture.withOutput(recorder),
-        )
-        camera.cameraInfo.cameraState.observe(this) {
-            log.add("Camera is ${it.type}, error ${it.error?.code}")
-        }
+        val camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, videoCapture)
+        camera.cameraInfo.cameraState.removeObservers(this)
+        camera.cameraInfo.cameraState.observe(this, ::onCameraState)
+        videoCapture
+    } catch (e: IllegalArgumentException) {
+        log.add("No usable camera: ${describe(e)}")
+        null
+    } catch (e: IllegalStateException) {
+        log.add("Camera not possible: ${describe(e)}")
+        null
+    }
+
+    private fun onCameraState(state: CameraState) {
+        log.add("Camera is ${state.type}, error ${state.error?.code}")
+        cameraType.update { state.type }
+        if (state.type == CameraState.Type.OPENING) attempt.isOpening = true
+        if (state.error != null && attempt.isOpening) attempt.hasPicture.complete(false)
+    }
+
+    private fun startRecorder(videoCapture: VideoCapture<Recorder>, minutes: Int): Boolean = try {
+        val current = attempt
         val output = FileOutputOptions.Builder(File(trialFolder(this), "recording-${fileTimestamp()}.mp4"))
             .apply { setDurationLimitMillis(minutes.minutes.inWholeMilliseconds) }
             .build()
-        recording = recorder.prepareRecording(this, output)
+        recording = videoCapture.output.prepareRecording(this, output)
             .withAudioEnabled()
-            .start(mainExecutor, ::onRecordEvent)
+            .start(mainExecutor) { onRecordEvent(it, current) }
         true
     } catch (e: SecurityException) {
         log.add("Recording refused: ${describe(e)}")
-        false
-    } catch (e: IllegalArgumentException) {
-        log.add("No usable camera: ${describe(e)}")
         false
     } catch (e: IllegalStateException) {
         log.add("Recording not possible: ${describe(e)}")
         false
     }
 
-    private fun onRecordEvent(event: VideoRecordEvent) {
+    private fun onRecordEvent(event: VideoRecordEvent, from: Attempt) {
         when (event) {
             is VideoRecordEvent.Start -> {
-                wakeLock.release()
-                recorderStarted.complete(Unit)
+                from.started.complete(Unit)
                 log.add("Recorder started, the screen is ${if (power.isInteractive) "on" else "off"}")
             }
 
-            is VideoRecordEvent.Status -> logFullMinute(event.recordingStats)
+            is VideoRecordEvent.Status -> onStatus(event.recordingStats, from)
 
             is VideoRecordEvent.Finalize -> {
                 val cause = event.cause?.let { ", cause ${describe(it)}" }.orEmpty()
                 val stats = describeStats(event.recordingStats)
                 log.add("Recording ended: ${describeResult(event.error)}, $stats$cause")
-                finish()
+                from.ended.complete(Unit)
+                from.hasPicture.complete(false)
+                if (from.endsService || from.isRecorded) finish()
             }
         }
+    }
+
+    private fun onStatus(stats: RecordingStats, from: Attempt) {
+        if (stats.recordedDurationNanos > 0 && !from.isRecorded) {
+            from.isRecorded = true
+            from.hasPicture.complete(true)
+            wakeLock.release()
+            log.add("First picture is recorded, the screen is ${if (power.isInteractive) "on" else "off"}")
+        }
+        logFullMinute(stats)
     }
 
     private fun logFullMinute(stats: RecordingStats) {
@@ -211,10 +291,22 @@ class RecordingService :
     }
 
     companion object {
-        fun start(context: Context, minutes: Int) {
-            context.startService(Intent(context, RecordingService::class.java).putExtra(EXTRA_MINUTES, minutes))
+        fun start(context: Context, minutes: Int, opening: CameraOpening) {
+            context.startService(
+                Intent(context, RecordingService::class.java)
+                    .putExtra(EXTRA_MINUTES, minutes)
+                    .putExtra(EXTRA_OPENING, opening.name),
+            )
         }
     }
+}
+
+private class Attempt(val endsService: Boolean) {
+    val started = CompletableDeferred<Unit>()
+    val hasPicture = CompletableDeferred<Boolean>()
+    val ended = CompletableDeferred<Unit>()
+    var isOpening = false
+    var isRecorded = false
 }
 
 private fun describeStats(stats: RecordingStats): String {
