@@ -1,5 +1,5 @@
-# Milestone 0 plan: trials with one phone and emulators
-Status: Approved, 31 December 2026, with one real phone in place of two
+# Milestone 0 plan: trials with two phones and emulators
+Status: Approved, 31 December 2026. The phone part changed to two real phones on 1 January 2027 and waits for the developer's yes
 
 A small trial app answers the risky questions of the brief. Only the answers reach `main`, never the app.
 
@@ -7,35 +7,33 @@ A small trial app answers the risky questions of the brief. Only the answers rea
 
 | Part | Played by | Why |
 |---|---|---|
-| Camera | The developer's vivo iQOO Z9 Turbo, Android 16 | Real radio, real heat, a phone maker's battery limits |
-| Companion, radio side | The developer's Mac | An emulator's Bluetooth and Wi-Fi are simulated and never reach a real phone |
-| Companion, app side | The `Clipseal` emulator, Android 17 | The Android code for joining and loading, and the local network permission |
+| Camera | The developer's camera phone, Android 16, on the cable | Real radio, real heat, a phone maker's battery limits |
+| Companion | The developer's companion phone, Android 17, with mobile data, over wireless debugging | Real radio, and the only phone that enforces the local network permission |
+| Both, before a phone is used | Two copies of the `Clipseal` emulator, Android 17 | What fails there costs no time on a phone |
 
 ## Questions
 
 | # | Question | Answered with yes when |
 |---|---|---|
-| Q-1 | Can the phone advertise over BLE and be connected to? | The Mac finds it by the service UUID, connects and reads a random number that the phone shows |
-| Q-2 | Can the phone start a local-only hotspot and be joined? | The Mac joins it, and the phone never asked for location |
-| Q-3 | Does Ktor on the phone answer over the hotspot? | The Mac loads a page with the phone's random number, then 50 MB |
-| Q-4 | Can the phone record for 10 minutes with the screen off? | Off the charger, the file is 10 minutes long, plays to the end, and has picture and sound in its first, middle and last minute |
-| Q-5 | Does the companion's Android code join a Wi-Fi network and load a page from it while mobile data stays the default? | On the emulator, with `WifiNetworkSpecifier`, and an HTTPS request over mobile data succeeds while it is joined |
+| Q-1 | Can the camera advertise over BLE and be connected to? | The companion phone finds it by the service UUID, connects and reads a random number that the camera phone shows |
+| Q-2 | Can the camera start a local-only hotspot and be joined? | The companion phone joins it, and the camera phone never asked for location |
+| Q-3 | Does Ktor on the camera answer over the hotspot? | The companion phone loads a page with that number, then 50 MB |
+| Q-4 | Can the camera record for 10 minutes with the screen off? | Off the charger, the file is 10 minutes long, plays to the end, and has picture and sound in its first, middle and last minute |
+| Q-5 | Does the companion join a Wi-Fi network and load a page from it while mobile data stays the default? | With `WifiNetworkSpecifier`, first on the emulator, then on the companion phone: an HTTPS request over mobile data succeeds while it is joined |
 | Q-6 | What happens to local traffic without `ACCESS_LOCAL_NETWORK`? | Written down for the camera denied and for the companion denied: page loaded, or which error after how many seconds |
+| Q-7 | Does Android 17 count a local-only hotspot as local network? | The same for the companion phone on the hotspot of the camera phone |
 
-**Stays open until there is a second Android phone:**
-
-- **O-1** A real companion phone joins the hotspot, and its mobile data stays on.
-- **O-2** Whether Android 17 counts a local-only hotspot as local network, unless two emulators can answer it.
+**Stays open:** **O-1** whether a camera with Android 17 may serve its own hotspot without the permission. The camera phone has Android 16 and doesn't enforce it. Two emulators may answer it.
 
 ## Approach
 
 **Where the code lives:** its own Gradle project in `trials/`, on the branch `milestone-0/trials`. The branch is pushed but never gets a pull request and is never merged. It is deleted when Milestone 2 is finished, because until then it is a working example to look things up in. `trials/` has its own `settings.gradle.kts`, reads the versions from `gradle/libs.versions.toml` and uses nothing else of the project.
 
-**One app for both roles,** `app.clipseal.trials`, with buttons for camera and for companion. A borrowed phone can then answer O-1 without new code.
+**One app for both roles,** `app.clipseal.trials`, with buttons for camera and for companion. The phones can swap roles without new code.
 
 The other shape, trial buttons in the debug builds of the two real apps, lost. It has to follow the architecture rules and leaves code to clean up.
 
-**How answers are recorded:** the app writes each step with its time and result to a log on the screen and to a file, which is copied from the phone with `adb`. The first line has the model, the Android version and what the phone says it supports (advertising, hotspot beside Wi-Fi). The password of the hotspot is shown on the screen and never logged. Logs and videos stay in `evidence/`, which git ignores.
+**How answers are recorded:** the app writes each step with its time and result to a log on the screen and to a file, which is copied from the phone with `adb`. The first line has the Android version, never the model, and what the phone says it supports (advertising, hotspot beside Wi-Fi, a second Wi-Fi network for one app). The password of the hotspot is shown on the screen and never logged. Logs and videos stay in `evidence/`, which git ignores.
 
 ## The trial app
 
@@ -44,8 +42,7 @@ The other shape, trial buttons in the debug builds of the two real apps, lost. I
 - **Page:** built as section 6 of the brief describes: `camera.internal`, the `socketFactory` of the joined network, the DHCP server as address, plain HTTP for that name only. The request over mobile data goes to `https://www.gstatic.com/generate_204` over the default network.
 - **Recording:** a foreground service with the types `camera`, `microphone` and `connectedDevice` starts while the app is visible. The recorder starts 20 seconds later, when the screen is already off, and CameraX ends it after 10 minutes. A wake lock covers only the 20 seconds, so the trial also shows whether a recording keeps the phone awake. Each minute the log gets length, size and whether Android silenced the microphone.
 - `minSdk` 33 and `targetSdk` 37, as in the product. Compose for the buttons. No Hilt.
-
-**On the Mac,** in `trials/mac/`: a Swift script with CoreBluetooth for Q-1, and a shell script for Q-2 and Q-3. The Mac is offline while it is on the hotspot, so the shell script needs nobody: it joins, loads the page and the 50 MB, forgets the hotspot and goes back to the usual Wi-Fi, after 60 seconds at the latest and also after an error.
+- **"Run all" on the companion:** joining the hotspot can take the phone off the Wi-Fi that wireless debugging uses. So one button runs everything without `adb`: Bluetooth, join, page, 50 MB, mobile data, leave. A failed step is logged and the next one runs. The log stays on the phone and is collected afterwards.
 
 ## Issues
 
@@ -54,22 +51,23 @@ Depends on: no other issue
 
 - [ ] 1. Project, screen, permissions and log: `trials/` (new). Check: `./gradlew -p trials assembleDebug`
 - [ ] 2. BLE, hotspot, page and recording, each in its own file. Same check
-- [ ] 3. The two scripts in `trials/mac/`. Check: the shell script against a wrong hotspot name ends on the usual Wi-Fi, with the developer's OK first
+- [ ] 3. "Run all" on the companion. Same check
 - [ ] 4. On two copies of the `Clipseal` emulator, started with `-read-only -no-snapshot`:
   - Q-5: the companion joins the virtual access point with `WifiNetworkSpecifier`. `adb forward` lets the Mac stand in at its DHCP address `10.0.2.2`, so `camera.internal` leads to Ktor on the other emulator
   - Q-6: the permission removed with `adb shell pm revoke`, first on the camera, then on the companion, with both on the shared virtual Wi-Fi
+  - "Run all" once, with `adb` used only to start it and to fetch the log
   - One minute of recording with the screen off
-  - Once each: BLE between the two, and the hotspot of one joined by the other. Google promises neither. If the hotspot works, Q-6 on it answers O-2
+  - Once each: BLE between the two, and the hotspot of one joined by the other. Google promises neither. If the hotspot works, Q-6 on it answers O-1
 
 **Done when** Q-5 and Q-6 have an answer, and Ktor and the one-minute recording work on an emulator. If Ktor fails here, a `ServerSocket` server for `GET` replaces it before the phone is needed.
 
-### 2. Try Bluetooth, the hotspot and the page on the phone
+### 2. Try Bluetooth, the hotspot and the page on two phones
 Depends on: issue 1, the developer's OK on the day
 
-- [ ] 5. Q-1, Q-2 and Q-3 with the Mac, once each
-- [ ] 6. The companion app on the emulator loads the page from the phone, over the cable with `adb forward`
+- [ ] 5. "Run all" on the companion phone, once: Q-1, Q-2, Q-3 and Q-5. If it keeps its usual Wi-Fi beside the hotspot, mobile data was not tested, and the run is repeated with the usual Wi-Fi disconnected
+- [ ] 6. `adb shell pm revoke` for `ACCESS_LOCAL_NETWORK` on the companion phone, then "Run all" again: Q-7
 
-**Done when** Q-1, Q-2 and Q-3 have an answer.
+**Done when** Q-1, Q-2, Q-3, Q-5 and Q-7 have an answer, and the app is gone from the companion phone.
 
 ### 3. Record 10 minutes with the screen off
 Depends on: issue 1, the developer's OK on the day
@@ -81,8 +79,8 @@ Depends on: issue 1, the developer's OK on the day
 ### 4. Write down the answers and close Milestone 0
 Depends on: issues 2 and 3
 
-- [ ] 8. A table "Answers" replaces "Issues" and "What you do" in this file: answer, device with Android version, what changes for the product
-- [ ] 9. `docs/clipseal.md`: the tick and the row of Milestone 0, the open point "Ktor" settled, "Local network permission" updated, and O-1 as a new open point that Milestone 2 has to answer
+- [ ] 8. A table "Answers" replaces "Issues" and "What you do" in this file: answer, camera or companion phone with its Android version, what changes for the product
+- [ ] 9. `docs/clipseal.md`: the tick and the row of Milestone 0, the open point "Ktor" settled, "Local network permission" updated, and O-1 as a new open point if it has no answer by then
 
 **Done when** both are on `main` in one pull request, with the measured numbers in its text and no trial code.
 
@@ -90,15 +88,17 @@ Depends on: issues 2 and 3
 
 I install the app, start the trials and collect the results from your Mac. Before each session I ask first.
 
-**Once, about 5 minutes:** on the phone turn on developer options and USB debugging. Have a USB cable that carries data.
+The companion phone is paired with the Mac over wireless debugging since 1 January 2027, on their usual Wi-Fi. The camera phone goes on the cable, with USB debugging on.
 
-**Session 1, about 10 minutes, phone on the cable:**
-1. Turn tethering off on the phone. Allow USB debugging, the installation, and the permissions the app asks for.
-2. Allow Bluetooth if the Mac asks.
-3. Don't use the Mac's internet for about one minute while it is on the phone's hotspot.
+**Session 1, about 10 minutes, both phones side by side:**
+1. Turn tethering off on the camera phone. Allow the permissions the app asks for on both phones.
+2. On the companion phone tap "Connect" when Android asks whether the app may join the hotspot. It asks up to three times.
+3. Leave the app open until it says "Run finished".
 
-**Session 2, about 12 minutes, mostly waiting:**
-1. Point the phone at a running stopwatch with some sound beside it. Tap "Record with the screen off", pull the cable and lock the phone.
+Afterwards I remove the app from the companion phone, and you turn off its wireless debugging and developer options.
+
+**Session 2, about 12 minutes, mostly waiting, only the camera phone:**
+1. Point it at a running stopwatch with some sound beside it. Tap "Record 10 minutes with the screen off", pull the cable and lock the phone.
 2. Leave it for 11 minutes, then plug it in again.
 
 ## If one fails
@@ -107,13 +107,14 @@ One retry, then the next step in the table. If nothing in a row helps, I stop an
 
 | What fails | Next step | If that fails too |
 |---|---|---|
-| The phone can't advertise, or the Mac never finds it | Look for it with another Bluetooth scanner, which shows whether the phone or the script is at fault | A borrowed phone as camera. BLE as control channel is open again |
-| The hotspot doesn't start | Wi-Fi off on the phone | A borrowed phone as camera, or Wi-Fi Direct, your decision |
-| The Mac can't join | Join by hand in the Mac's Wi-Fi menu | A borrowed phone joins |
-| Ktor answers on the emulator but not on the phone | The page over the cable, which shows whether Ktor or the hotspot is at fault | The `ServerSocket` server |
+| The camera phone can't advertise, or the companion phone never finds it | Look for it with another Bluetooth scanner, which shows which side is at fault | Swap the roles. BLE as control channel is open again |
+| The hotspot doesn't start | Wi-Fi off on the camera phone | Swap the roles, or Wi-Fi Direct, your decision |
+| The companion phone can't join | Join by hand in its Wi-Fi settings | The emulator loads the page over the cable, so that at least Q-3 has an answer |
+| Ktor answers on the emulator but not on the camera phone | The page over the cable with `adb forward`, which shows whether Ktor or the hotspot is at fault | The `ServerSocket` server |
+| Wireless debugging doesn't come back after a run | Turn it off and on again on the phone | A cable for the log |
 | The recording stops, or is black or silent | Allow background power use for the app in the phone's battery settings, and record again. If it works, "Go on duty" has to ask for that in Milestone 1 | Start the recording with the screen on, then lock |
 
-A blocked connection in Q-6 is an answer, not a failure.
+A blocked connection in Q-6 or Q-7 is an answer, not a failure.
 
 ## Decisions
 
@@ -122,13 +123,15 @@ A blocked connection in Q-6 is an answer, not a failure.
 - **D-3** The GATT queue, the state machine and the resume logic are the developer's, so the app has none of them.
 - **D-4** Two things go beyond the brief's questions, because they take almost no phone time and are costly to find out later: the recorder starts with the screen already off, as a BLE command will do in Milestone 1, and Ktor sends 50 MB, not only a page.
 - **D-5** Not tried here: bonding, range, reconnecting, resuming, segments, 30 minutes of recording.
-- **D-6** Milestone 0 closes with O-1 open, because everything else can be built against the simulated camera.
+- **D-6** Milestone 0 may close with O-1 open. Asking for the permission on both phones is safe either way.
+- **D-7** No scripts for the Mac. The companion phone does their work, and the Mac never leaves its network.
+- **D-8** Phone models and brands are named nowhere, not in this plan, the answers, logs, commits or pull requests.
 - No new library.
 
 ## Risks
 
-- **Milestones 1 and 2 need a second Android phone for their last check.** "Walk out of range and stop the recording from the companion" can't be shown with an emulator. A borrowed phone for one evening is enough, and it needs Android 13 or later.
-- **The phone doesn't enforce the local network permission,** because Android 16 doesn't. Q-6 comes from emulators only.
+- **Milestones 1 and 2 need the companion phone again,** once each, for their last check. "Walk out of range and stop the recording from the companion" can't be shown with an emulator. The developer has agreed to one session so far.
+- **The camera phone doesn't enforce the local network permission,** because Android 16 doesn't. For the camera side, Q-6 comes from emulators only.
 - **The permission can't be denied alone in Settings.** It is in the group "Nearby devices" with Bluetooth, so allowing Bluetooth allows it too. `adb shell pm revoke` removes it alone, checked on the emulator. Whoever denies the group also has no BLE and never gets to the hotspot, which may change a row in "Failure cases" of the brief.
 - **A phone on the cable is charging,** and battery limits don't show. That is why session 2 runs without it.
-- **A yes from the Mac is not a yes from an Android phone.** It proves the camera side only.
+- **One pair of phones is not every phone.** The answers hold for these two.
