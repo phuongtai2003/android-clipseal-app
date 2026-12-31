@@ -1,0 +1,20 @@
+*.iml
+.gradle
+.kotlin/
+build/
+local.properties
+/.idea/
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+
+# The private plan. The public one is docs/clipseal.md.
+/clipseal.md
+
+# Signing keys. Never commit them.
+*.jks
+*.keystore
+
+# Test evidence (screenshots, videos, logs, result files) stays on the developer's machine.
+docs/features/*/evidence/
