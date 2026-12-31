@@ -7,7 +7,7 @@ What the developer wants. These win over `conventions.md`.
 - No comments and no KDoc. Clear names say what the code does.
 - Every ViewModel uses MVI: State, Intent and Effect. Every screen has at least one preview of its happy case. Always `_state.update { }`, never `_state.value = `.
 - Libraries: only those in `gradle/libs.versions.toml`. Ask before adding another.
-- The GATT queue, the connection state machine and the resume logic are the developer's to write or rewrite. Ask before building one of them, and be ready to explain every line.
+- The GATT queue, the connection state machine and the resume logic are the developer's to write or rewrite. Ask before building one of them.
 
 **Architecture**
 - Clean architecture with presentation, domain and data. `domain` is a module of its own and depends on nothing.
@@ -38,4 +38,4 @@ What the developer wants. These win over `conventions.md`.
 - Measure performance once, only when the change draws during a drag or scroll.
 - While building, check only the changed modules. At the end of a part, the `testing` phase runs every unit, screenshot and architecture test once from scratch.
 - Test on the emulator. A real phone only for what an emulator can't show: BLE, the hotspot, real speed, heat, a phone maker's battery limits. Ask before each such test and keep it short.
-- At most 15 minutes on a device for each pull request.
+- At most 15 minutes on a device for each pull request. Longer tests by hand, such as 30 minutes of recording, come once at the end of a milestone.
