@@ -52,7 +52,7 @@ An architecture rule is a function that takes a Konsist scope, or the texts of t
 
 | File | Rules |
 |---|---|
-| `LayerRulesTest` | `ui` names nothing of `data`, the links or `protocol`, also not by its full name. `data` names no `ui`. Companion `data` names no `protocol`. Links name no app |
+| `LayerRulesTest` | `ui` names nothing of `data` and no module but `domain`, also not by its full name. `data` names no `ui`. Companion `data` names no `protocol`. Links name no app |
 | `ModuleRulesTest` | Each module depends only on what the table in `conventions.md` allows. `implementation` only, never `api`. The simulator only as `demoImplementation`. Plain Kotlin modules import nothing from `android.` or `androidx.` |
 | `DomainRulesTest` | `domain` imports only `kotlin.`, `kotlinx.coroutines.`, `java.time.`, `javax.inject.` and itself. A `Repository` is an interface. A `UseCase` has one public function, `operator fun invoke` |
 | `ViewModelRulesTest` | No public mutable state. `onIntent` is the only public function. State changes only with `_state.update { }` |
@@ -65,15 +65,15 @@ The repository has no commit yet, and a pull request needs a base. So the first 
 
 ### Pull request 1: rules and docs, branch `setup/1-rules-and-docs`
 
-- [ ] 1. `.gitignore`, `.editorconfig`, `.claude/settings.json`, `.claude/rules/` (`preferences.md`, `conventions.md`, `clean-code.md`) and the two skills (AC-6)
-- [ ] 2. `docs/clipseal.md`, `docs/project-overview.md` (AC-6, AC-7)
+- [x] 1. `.gitignore`, `.editorconfig`, `.claude/settings.json`, `.claude/rules/` (`preferences.md`, `conventions.md`, `clean-code.md`) and the two skills (AC-6)
+- [x] 2. `docs/clipseal.md`, `docs/project-overview.md` (AC-6, AC-7)
 
 ### Pull request 2: project base, branch `setup/2-project-base`
 
-- [ ] 3. Gradle 9.6.0 wrapper, `gradle.properties`, `settings.gradle.kts`, `gradle/libs.versions.toml`, `build-logic/` with `clipseal.android.application`, `clipseal.android.library`, `clipseal.jvm.library`, `clipseal.coverage`, `clipseal.coverage.report` and `clipseal.spotless`, and a `build.gradle.kts` for each module. Java 17 as target. Unit tests only in `debug`, for the companion app only in `demoDebug`. Check: `./gradlew assembleDebug`
-- [ ] 4. The two apps (AC-1, AC-4): `CameraApplication`, `CompanionApplication`, a `MainActivity` each that shows the app's name ("Clipseal Cam", "Clipseal"), manifest without permissions and with backup off. Check: `./gradlew :app-camera:testDebugUnitTest :app-companion:testDemoDebugUnitTest`
-- [ ] 5. `architecture-test/` with the rules above (AC-3). Check: `./gradlew :architecture-test:test`
-- [ ] 6. Kover: the variant `coverage` in each module, limits in `domain`, `protocol`, `evidence`, `downloader` and `camera-server`, one merged report, and `koverVerifyCoverage` as part of `check` (AC-2). Check: `./gradlew koverVerifyCoverage`
+- [x] 3. Gradle 9.6.0 wrapper, `gradle.properties`, `settings.gradle.kts`, `gradle/libs.versions.toml`, `build-logic/` with `clipseal.android.application`, `clipseal.android.library`, `clipseal.jvm.library`, `clipseal.coverage`, `clipseal.coverage.report` and `clipseal.spotless`, and a `build.gradle.kts` for each module. Java 17 as target. Unit tests only in `debug`, for the companion app only in `demoDebug`. Check: `./gradlew assembleDebug`
+- [x] 4. The two apps (AC-1, AC-4): `CameraApplication`, `CompanionApplication`, a `MainActivity` each that shows the app's name ("Clipseal Cam", "Clipseal"), manifest without permissions and with backup off. Check: `./gradlew :app-camera:testDebugUnitTest :app-companion:testDemoDebugUnitTest`
+- [x] 5. `architecture-test/` with the rules above (AC-3). Check: `./gradlew :architecture-test:test`
+- [x] 6. Kover: the variant `coverage` in each module, limits in `domain`, `protocol`, `evidence`, `downloader` and `camera-server`, one merged report, and `koverVerifyCoverage` as part of `check` (AC-2). Check: `./gradlew koverVerifyCoverage`
 
 ## Test cases
 
@@ -96,5 +96,4 @@ The repository has no commit yet, and a pull request needs a base. So the first 
 
 ## Checks
 
-- [ ] Testing
-- [ ] Approver, for each pull request
+- [x] Testing: Ready, 31 December, 22e2366

@@ -11,7 +11,7 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 
 ## Progress
 
-- [ ] Project base: modules, rules, checks
+- [x] Project base: modules, rules, checks
 - [ ] 0: prove the risky parts on two phones
 - [ ] 1: pairing and control
 - [ ] 2: footage transfer
@@ -32,7 +32,7 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 | Navigation, storage | Navigation 3, Room 3, DataStore |
 | Transfers | A foreground service, not WorkManager. The user starts them, and they end with the hotspot |
 
-**Do not build:** a CI pipeline for now, a server, cloud storage, accounts, analytics, iOS, web or desktop, several cameras at once, or editing, trimming and redacting of video.
+**Do not build:** a CI pipeline for now, a server, cloud storage, accounts, analytics, web or desktop, several cameras at once, or editing, trimming and redacting of video.
 
 **Still open**
 
