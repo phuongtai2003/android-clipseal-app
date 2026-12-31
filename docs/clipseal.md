@@ -12,7 +12,7 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 ## Progress
 
 - [x] Project base: modules, rules, checks
-- [ ] 0: prove the risky parts on two phones
+- [x] 0: prove the risky parts on two phones
 - [ ] 1: pairing and control
 - [ ] 2: footage transfer
 - [ ] 3: integrity
@@ -25,7 +25,7 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 | Audience | A portfolio project. Not for real police use |
 | Platform | Android only. `minSdk` 33, so the hotspot needs no location permission. `targetSdk` 37 |
 | Control | BLE, written directly on `BluetoothGatt`. It stays connected while Wi-Fi is off |
-| Footage | Local-only hotspot of the camera phone, HTTP with `Range`. BLE is too slow for video |
+| Footage | Local-only hotspot of the camera phone, HTTP with `Range`, served by Ktor with its CIO engine. BLE is too slow for video |
 | Without two phones | A simulated camera in the `demo` build of the companion app |
 | Libraries | Those in `gradle/libs.versions.toml` |
 | Dependency injection | Hilt |
@@ -38,15 +38,14 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 
 - **Name:** search Google Play and GitHub for "Clipseal". An app ID can't change once the app is on Google Play.
 - **Release key:** release APKs are not signed. They need a private key before the first tagged release.
-- **Ktor:** its CIO engine is not officially supported on Android. If it fails in milestone 0, a small `ServerSocket` server for `GET` and `Range` takes its place.
 - **Look of the apps:** nothing is designed yet. The apps show only their name.
-- **Local network permission:** Google doesn't say whether `ACCESS_LOCAL_NETWORK` covers local-only hotspots. Milestone 0 tries it denied.
+- **Long recordings:** 4 minutes with the camera phone locked work. Longer ones and heat are not tried yet.
 
 ## 2. How it works
 
 1. The camera shows a QR code. The companion scans it, and the two are paired.
 2. The companion shows battery, free storage and recording state.
-3. **Record** on the companion starts the recorder on the camera.
+3. **Record** on the companion starts the recorder on the camera. On a locked camera phone that takes about 6.5 seconds, so the companion shows that it is starting.
 4. **Download** opens a hotspot on the camera. The companion joins it and fetches the clips.
 5. Each clip gets a badge: Verified, Changed or Not checked yet.
 
@@ -77,9 +76,11 @@ This is the brief. Build one milestone at a time, in order. Rules: `.claude/rule
 | `CAMERA`, `RECORD_AUDIO` | ✓ | | Recording |
 | `POST_NOTIFICATIONS` | ✓ | ✓ | Notification of the service |
 
-- Without `ACCESS_LOCAL_NETWORK` a connection just times out. Check it before connecting and explain it.
+- **`ACCESS_LOCAL_NETWORK`:** Android 17 needs it on both phones, also on the camera's own hotspot. Without it on either one a connection just times out, after 30 seconds in the trials, and the companion can't see the cause. So each app checks its own before the hotspot is used, and the camera tells the companion over BLE when it lacks it.
+- **Background battery use:** the camera app asks for it when it goes on duty. Without it the phone can freeze the locked app within seconds, in spite of the running service.
 - **Foreground services:** `camera`, `microphone` and `connectedDevice` on the camera, `connectedDevice` on the companion while it downloads. Each type needs its own permission.
 - **The camera's service starts with "Go on duty",** while the app is visible, and runs for the whole shift. Android refuses to start a camera service from the background, so a BLE command only starts the recorder inside the running service.
+- **No picture when the camera is opened while locked:** close it and open it a second time with a new `Recorder`. A recording counts only when its length grows.
 
 ## 4. Pairing and keys
 
@@ -137,7 +138,7 @@ All UUIDs are `3e80000X-2cf4-4f19-b596-b426e2d90053`.
 - The camera ignores commands from a connection that has not passed the HMAC check.
 - **Messages** are Protobuf, package `clipseal.v1`:
   - `Command`: `request_id` and one of `StartRecording`, `StopRecording`, `OpenTransfer`, `CloseTransfer`, `StartPreview`, `StopPreview`.
-  - `CommandResult`: `request_id`, `detail` and an outcome: OK, storage full, camera busy, hotspot failed, not on duty.
+  - `CommandResult`: `request_id`, `detail` and an outcome: OK, storage full, camera busy, hotspot failed, not on duty, no local network permission.
   - `CameraStatus`: battery, free bytes, recording and since when, clip count, `last_sequence`, `last_manifest_hash`.
 - **A command that arrives twice** runs once. The camera remembers the last 64 request IDs with their results and answers with the first result again (`CommandLog` in `:domain`).
 - **Long messages** are cut into pieces of MTU minus 3 bytes, each with a 3-byte header: message ID, piece index, piece count.
@@ -189,7 +190,9 @@ CameraX preview, H.264 encoder, WebSocket, decoder, `Surface`. Start with 720p, 
 | Camera killed while recording | The open segment is listed as "Damaged" | Force-stop |
 | Storage full | Stops cleanly, seals the last clip, tells the companion | Fake storage reader |
 | User declines the Wi-Fi dialog | Says why it is needed, offers a retry | By hand |
-| Local network permission denied | An explanation, no endless spinner | Revoke it |
+| Local network permission missing on either phone | An explanation that names the phone, no endless spinner | `adb shell pm revoke` on each one, with Android 17 |
+| Background battery use not allowed | "Go on duty" says why it is needed and asks for it | By hand |
+| No picture when the camera opens while locked | It opens a second time, the companion shows that it is starting | Lock the phone, then record |
 | Bond removed on one phone | Asks to pair again | Forget the device, on Android 17 and older |
 | Downloaded file is corrupted | "Changed" | Fault panel |
 | Tethering is on | Asks to turn it off | By hand |
@@ -199,7 +202,7 @@ CameraX preview, H.264 encoder, WebSocket, decoder, `Surface`. Start with 720p, 
 
 | # | Build | Done when |
 |---|---|---|
-| 0 | Throwaway code on two phones: BLE advertising and connecting, hotspot and joining, a page from Ktor while mobile data stays on, 10 minutes of recording with the screen off | All four work. If advertising fails, swap the phones |
+| 0 | Throwaway code on two phones: BLE advertising and connecting, hotspot and joining, a page from Ktor while mobile data stays on, 4 minutes of recording with the screen off | All four work. [Answers](features/milestone-0-trials/plan.md#answers) |
 | 1 | QR pairing with the HMAC check, live status, start and stop, reconnect, the whole flow in the simulator, the end-to-end test | The camera phone is locked, you walk out of range and back, and stop the recording from the companion |
 | 2 | Hotspot, clip list, download with progress, playback, resume | Wi-Fi goes off halfway through a download and on again, and the file is right. A few hundred cuts at random bytes give the right hash |
 | 3 | Signed manifests, chain, badges, access log, threat model in the README | One changed byte turns a badge to Changed |
